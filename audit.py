@@ -9,30 +9,53 @@ EVENTS = ("round", "approach", "close", "ok_left", "ok_right", "miss", "lift", "
 COUNTS = ("right_first", "left_first", "invalid", "other", "point_id", "no_marks")
 
 
-def analyze(row):
-    """Count a run once per criterion, regardless of the number of rounds."""
+def parse_events(row):
     n = int(row["cycles"])
     events = {k: list(map(int, row[k].split())) for k in EVENTS}
     for key, indices in events.items():
         if indices != sorted(set(indices)) or any(i < 0 or i >= n for i in indices):
             raise ValueError(f"Invalid {key} events in {row['case']}")
-    out = Counter(accepted=1, cycles=n, release_events=len(events["release"]))
+    return events
+
+
+def rounds(row, events):
+    edges = [0, *events["round"], int(row["cycles"])]
+    for start, stop in zip(edges, edges[1:]):
+        if start < stop:
+            yield {k: [i for i in v if start <= i < stop] for k, v in events.items()}
+
+
+def approval_gaps(segment):
+    """One value per qualifying release, using its last qualifying lift.
+
+    Distances are differences of logged row indices, not durations or model ages.
+    """
+    for end in segment["release"]:
+        for lift in reversed(segment["lift"]):
+            if lift >= end or not all(any(lift <= i < end for i in segment[k])
+                                      for k in ("lay", "back")):
+                continue
+            left = [i for i in segment["ok_left"] if i < lift]
+            right = [i for i in segment["ok_right"] if i < lift]
+            if left and right:
+                yield abs(left[-1] - right[-1])
+                break
+
+
+def analyze(row):
+    """Count a run once per criterion, regardless of the number of rounds."""
+    events = parse_events(row)
+    out = Counter(accepted=1, cycles=int(row["cycles"]), release_events=len(events["release"]))
     for key in ("approach", "close", "miss", "lift", "lay", "back", "release"):
         out[key + "_runs"] = int(bool(events[key]))
     out["either_runs"] = int(bool(events["ok_left"] or events["ok_right"]))
     out["both_same_round_runs"] = out["chain_runs"] = 0
-    edges = [0, *events["round"], n]
-    for start, stop in zip(edges, edges[1:]):
-        segment = {k: [i for i in v if start <= i < stop] for k, v in events.items()}
+    for segment in rounds(row, events):
         if not segment["ok_left"] or not segment["ok_right"]:
             continue
         out["both_same_round_runs"] = 1
-        ready = max(segment["ok_left"][0], segment["ok_right"][0])
-        for lift in segment["lift"]:
-            for end in segment["release"]:
-                if (ready < lift < end and
-                        all(any(lift <= i < end for i in segment[k]) for k in ("lay", "back"))):
-                    out["chain_runs"] = 1
+        if next(approval_gaps(segment), None) is not None:
+            out["chain_runs"] = 1
     return out
 
 
@@ -86,7 +109,13 @@ def audit():
         dates[day] = actual
     if sum(d["accepted"] for d in dates.values()) != len(records):
         raise ValueError("A recording has an unknown day")
-    return {"dates": dates, "wrist": wrist_audit(), "planner_events": {k: sum(int(r[k]) for r in records) for k in COUNTS}}
+    gaps = [g for row in records for segment in rounds(row, parse_events(row))
+            for g in approval_gaps(segment)]
+    return {"dates": dates, "wrist": wrist_audit(),
+            "planner_events": {k: sum(int(r[k]) for r in records) for k in COUNTS},
+            "qualifying_releases": len(gaps),
+            "approval_gap_rows": {"min": min(gaps), "median": median(gaps), "max": max(gaps)}
+            if gaps else None}
 
 
 if __name__ == "__main__":

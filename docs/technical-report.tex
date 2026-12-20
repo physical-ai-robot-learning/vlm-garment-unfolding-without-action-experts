@@ -1,0 +1,233 @@
+% Build in docs/ with XeLaTeX (two passes) or Tectonic. Figures live in ../media/.
+% Select the Times family before loading IEEEtran under XeTeX.
+\renewcommand{\rmdefault}{ptm}
+\RequirePackage[T1]{fontenc}
+\documentclass[conference,letterpaper,10pt]{IEEEtran}
+\usepackage{amsmath,amssymb,graphicx,booktabs}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{pdfauthor={Jeong Hwan Lee},
+  pdftitle={VLM-Guided Bimanual Garment Unfolding Without a Learned Action Expert},
+  pdfsubject={Independent technical report on physical garment manipulation}}
+\graphicspath{{../media/}}
+\urlstyle{same}
+\newcommand{\project}[1]{\href{https://github.com/physical-ai-robot-learning/vlm-garment-unfolding-without-action-experts}{#1}}
+\newcommand{\clip}[2]{\href{https://github.com/physical-ai-robot-learning/vlm-garment-unfolding-without-action-experts/blob/main/media/#1.mp4}{#2}}
+\begin{document}
+\title{VLM-Guided Bimanual Garment Unfolding\\Without a Learned Action Expert}
+\author{\IEEEauthorblockN{Jeong Hwan Lee}
+\IEEEauthorblockA{\project{Physical AI Robot Learning}\\
+Technical report, 20 December 2026}}
+\maketitle
+
+\begin{abstract}
+Grasping one side of a garment can move the target for the other hand. This report examines how a vision-language model (VLM) can select a new target after contact without a learned action expert. Qwen chooses a pair of image points and a leading hand. A geometric planner uses depth and the observed gripper state to build motion segments. A second visual query updates the free hand's target. An audit of 65 physical runs found 26 release requests across 16 runs with both grasp approvals, a completed lift and outward and return motion markers in the same round. One recorded lift shows an apparently empty gripper despite those approvals. In a separate wrist test, Qwen classified 59 of 61 visually decidable observations correctly, while 35 of 96 observations lacked a clear reference label. These results demonstrate a physical unfolding sequence and identify a need to verify continuing contact before interpreting a completed motion as a successful manipulation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+vision-language models, bimanual manipulation, garment unfolding, visual grounding, grasp verification
+\end{IEEEkeywords}
+
+\section{Introduction}
+A shirt changes shape when the first gripper lifts it. A second target that looked reachable before contact may move, disappear behind a fold, or become part of the first grasp. The next decision therefore depends on what the first hand actually changed.
+
+This study asks whether a VLM can guide that decision on a physical robot without a separately trained action expert. Here, an action expert means a learned policy that generates arm or gripper trajectories from the observed scene. Qwen is a learned visual decision maker. The system also uses task-specific geometry, a state machine and a shared timing curve derived from demonstrations. The execution branch examined here bypasses the diffusion action policy.
+
+The contribution is an auditable account of what the VLM chose, how the robot converted that choice into motion, and where evidence of task completion breaks down. A public replay links the two targeting queries to a physical sequence. A separate analysis measures the gap between hand approvals and examines a case where contact did not visibly persist.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.489\columnwidth]{candidates.jpg}\hfill
+\includegraphics[width=.489\columnwidth]{relocalize.jpg}
+\caption{Two saved Qwen planner views from run R52. Left, the initial proposal selects marks 2 and 4 with the right hand first. Right, the cloth has moved and the free hand receives mark 2 in a new candidate set. The identifier is local to the image.}
+\label{fig:marks}
+\end{figure}
+
+\section{Related Work}
+Ha and Song studied dynamic cloth unfolding with a learned policy and measured cloth coverage~\cite{flingbot}. The present archive supports a different question about the relationship between a visual decision and its physical execution. It does not provide a matched coverage benchmark.
+
+Set-of-Mark prompting provides a way to refer to image regions by explicit labels~\cite{som}. VoxPoser uses spatial value maps to connect language and motion~\cite{voxposer}, while ReKep expresses manipulation in terms of keypoint constraints over time~\cite{rekep}. Here the model chooses among a finite set of visible points. The geometric planner owns the conversion to arm targets. Saving the marked views makes the choice inspectable even when the cloth moves.
+
+\section{From Visual Decisions to Motion}
+\subsection{Planning in the current view}
+A fixed RGB-D camera observes the table. A camera on each wrist observes the corresponding jaws. The front end extracts a cloth mask, proposes candidates on the visible material and numbers them on a crop. Qwen receives this view and returns an action, candidate identifiers and a leading hand. Available decisions include a two-point spread, a single-point drag and a completion proposal.
+
+For a two-point proposal the planner assigns the image-left and image-right candidates to the corresponding arms. The leading hand sets the order of acquisition. When available, a nearby raised fold can refine the target if it remains on the cloth mask. The planner uses measured depth to locate each target and checks the projected pair for separation and arm ordering. In the archived vocabulary the two-point branch is called \emph{fling}. The label alone does not imply ballistic motion.
+
+\subsection{Re-observing the free hand's target}
+Let $I_t$ be a view and $M_t$ a mapping from the displayed identifiers to pixels in that view. A proposal is grounded using the pair $(t,k)$, where $k$ is a mark in $M_t$. A new observation at $t'$ requires a new lookup in $M_{t'}$. Even if the VLM returns the same identifier, the two references need not indicate the same material point.
+
+In Fig.~\ref{fig:marks}, mark 2 is centered near $(327,645)$ in the initial $1024\times948$ crop and $(260,631)$ in the refreshed $1024\times971$ crop. These coordinates describe the overlays in independently cropped images. Their difference cannot measure cloth displacement. The public replay rejects identifiers absent from the refreshed candidate set.
+
+\subsection{Verifying contact and generating motion}
+The controller sequences approach, closure, verification, lift, separation, return and release. It combines visual evidence from wrist and overhead views with gripper state. A failed acquisition can trigger a retry. An accepted first grasp lets the controller retain that hand and request a refreshed target for the other hand.
+
+The inspected execution branch initializes a hold segment and fills it with geometric targets from this state machine. Inverse kinematics and local motion checks remain downstream. The VLM supplies action choices and visual judgments. It does not produce motor commands. Development versions varied across the archive, so the code inspection describes the reviewed execution path.
+
+\subsection{A shared timing prior}
+A return primitive uses a fixed horizontal timing profile. Each demonstration stroke is normalized to 33 samples including both endpoints. Let $x_{ij}(t)$ and $h_{ij}(t)$ be normalized horizontal retraction and downward progress in stroke $j$ of take $i$. At each time sample, the fitted target uses
+\begin{equation}
+\delta(t)=\operatorname{median}_{i}\operatorname{median}_{j}
+  \big[x_{ij}(t)-h_{ij}(t)\big].
+\label{eq:prior}
+\end{equation}
+The nested medians give each take equal influence. A constrained fit adds a smooth lead to the cubic baseline $p(t)=3t^2-2t^3$ using $\delta(t)$. It fixes the first and last two samples, preserves monotonicity and bounds first and second differences by the baseline peaks.
+
+The fit used 200 strokes from 36 takes. On 31 strokes from ten separate takes, normalized horizontal mean absolute error decreased from 0.169057 to 0.159243, a relative reduction of 5.8\%. This measures agreement with reference timing. The profile receives no image and cannot select a target.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.242\textwidth]{spread-00.jpg}\hfill
+\includegraphics[width=.242\textwidth]{spread-07.jpg}\hfill
+\includegraphics[width=.242\textwidth]{spread-20.jpg}\hfill
+\includegraphics[width=.242\textwidth]{spread-32.jpg}
+\caption{\clip{spread}{Physical sequence R52} at 0.0, 16.6, 46.1 and 72.5 seconds. The right gripper acquires the shirt first. After both grasps, the cloth spans the two grippers. The robot returns the shirt to the table and requests a new round. Folds remain visible in the last image.}
+\label{fig:spread}
+\end{figure*}
+
+\section{Evaluation Protocol}
+\subsection{Physical records and counting units}
+The archive covers 16 and 17 December 2026 in Korea. Of 157 launch folders, 141 had cycle logs and 65 contained scripted action markers. Each of these 65 also had an execution summary consistent with the number of logged cycles, a committed Qwen decision and at least one command recorded as sent and accepted. Acceptance was checked at run level. It cannot establish whether each individual proposal reached the robot.
+
+A run may contain several rounds. A round begins at the start of a run or a logged round boundary. Within a round, let $a_L$ and $a_R$ be grasp approvals, $\ell$ a lift-complete marker, $o$ and $b$ outward and return markers, and $r$ a release request. A qualifying sequence requires
+\begin{equation}
+\max(a_L,a_R)<\ell<r,\qquad
+\ell\leq o<r,\quad \ell\leq b<r .
+\label{eq:chain}
+\end{equation}
+Indices denote planning rows. The rule permits the outward segment to begin at the lift-complete row. It imposes no additional ordering between $o$ and $b$. The run-level count increments at most once per run, regardless of retries.
+
+Each qualifying release is paired with its latest qualifying lift. For each hand, the last approval preceding that lift gives $a_L^*$ or $a_R^*$. The gap $|a_L^*-a_R^*|$ counts planning rows. It is separate from elapsed time and the age of the camera image.
+
+\subsection{Wrist question}
+A separate test asks whether the newest of three wrist crops shows fabric captured at the fingertips. The crops are stacked in chronological order in a $288\times888$ JPEG. A closure episode requires a preceding open state, a sustained closed observation and a nearby overhead frame within 250 ms. Sampling favors the second eligible observation of a closure and uses the first if necessary. The sampler distributes selections across recordings before taking repeats.
+
+The test includes 48 observations per hand from 50 recordings on 16 December. Twenty-four recordings overlap the physical cohort. Reference labels indicate visibly held, empty or uncertain. Accuracy uses decidable labels only. Reference coverage retains all 96 observations in the denominator.
+
+The wrist test used a quantized Qwen4-35B-A3B model with UD-IQ2\_S weights and an F16 vision projector through llama.cpp on one RTX 4090. For one-token answers $A$ (held) and $B$ (empty), the operating rule is
+\begin{equation}
+s = \frac{P(A)}{P(A)+P(B)},\qquad
+\widehat{y} = \mathrm{I}[s \geq 0.40].
+\label{eq:score}
+\end{equation}
+This relative score need not equal the probability of a mechanically stable grasp. The test isolates wrist evidence from the live system's other inputs.
+
+\begin{table}[t]
+\centering
+\caption{Physical records by day. Each row after the cycle count reports distinct runs meeting the stated criterion.}
+\label{tab:events}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Criterion & Dec. 16 & Dec. 17 & Total\\
+\midrule
+Eligible runs & 25 & 40 & 65\\
+Planning cycles & 1,154 & 4,099 & 5,253\\
+\midrule
+Close marker & 24 & 40 & 64\\
+Any grasp approval & 17 & 35 & 52\\
+Both approved in one round & 7 & 30 & 37\\
+At least one missed grasp & 19 & 23 & 42\\
+Completed lift segment & 5 & 21 & 26\\
+Outward placement & 5 & 19 & 24\\
+Return segment & 5 & 18 & 23\\
+Release request & 2 & 16 & 18\\
+Sequence in (\ref{eq:chain}) & 2 & 14 & 16\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\section{Results}
+\subsection{Proposals and physical execution}
+Across the 65 runs, 118 two-point proposal markers include 30 right-first and 27 left-first records. The planner marked 59 proposals invalid and left two without either label. The invalid flag does not identify which geometric check failed. Follow-up searches produced 50 numbered selections and 57 no-candidate markers, including retries.
+
+Table~\ref{tab:events} shows the distinct run counts. A run can have both a miss and a later approval. There were 29 release requests across 18 runs. Of those requests, 26 from 16 runs met (\ref{eq:chain}). The median gap between the two approvals for these 26 sequences was 16 planning rows, with a range of 9 to 77. The first hand could lose contact while the other hand approached.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.49\columnwidth]{loss-76.jpg}\hfill
+\includegraphics[width=.49\columnwidth]{loss-78.jpg}
+\caption{\clip{loss}{Run R58}. The left grasp received approval at row 76 (left). The lift ended at row 78 (right), when the left gripper appears empty and the cloth remains on the right.}
+\label{fig:loss}
+\end{figure}
+
+\subsection{A physical sequence and a counterexample}
+In \clip{spread}{R52} (Fig.~\ref{fig:spread}), row 1 records the initial plan. The right grasp received approval at row 7. The controller requested a new left target at row 8 and recorded mark 2 at row 10. The left grasp received approval at row 16. The lift ended at row 20, the release request followed at row 29 and the next planning query appeared at row 32. In a different recording, \clip{reverse}{R37}, the left hand led.
+
+In the second round of R58, the two approvals occurred at rows 59 and 76. The controller recorded lift completion at 78 and requested release at 81. This satisfies (\ref{eq:chain}), yet Fig.~\ref{fig:loss} shows an apparent loss of contact. The sequence count cannot serve as a physical success rate. Samples around the 29 releases informed selection of the three excerpts. A full frame-by-frame physical annotation of every run remains unavailable.
+
+\begin{table}[t]
+\centering
+\caption{Visual wrist test by hand. Held is the positive class. Uncertain labels are excluded from the four central counts.}
+\label{tab:wrist}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Hand & Inputs & TP & TN & FP & FN & Uncertain\\
+\midrule
+Left & 48 & 11 & 17 & 0 & 1 & 19\\
+Right & 48 & 14 & 17 & 0 & 1 & 16\\
+Total & 96 & 25 & 34 & 0 & 2 & 35\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsection{Wrist evidence, delay and garment shape}
+Table~\ref{tab:wrist} yields 61 decidable observations from 39 recordings, or 63.5\% coverage. Accuracy on that subset was 59/61 (96.7\%). The test recovered 25/27 visibly held examples and called none of the 34 visibly empty cases held. Ambiguous views account for 35/96 observations. The small sample and repeated recordings constrain generalization, particularly to those ambiguous cases.
+
+After three warm-ups, median local wall time for the 96 queries was 160.95 ms and the 95th percentile was 165.99 ms. Timing includes constructing a request from in-memory JPEG bytes, a local server call and score extraction. Camera capture, transport between machines and physical motion are outside that timer.
+
+For the six R52 observations in Fig.~\ref{fig:wrist}, the camera timestamp linked each decision to a unique evidence handoff and a recorded commit. The nearest stored overhead image was within 132 ms of the observation. The source images underlying the displayed decisions were 1.014 to 1.808 s older than the corresponding control observations. At lift completion the left and right scores were 0.527 and 0.551, from evidence 1.650 s old. Asynchronous reuse can make the evidence age much larger than a single query time.
+
+A separate retrospective shape check sought the neckline, two shoulders, two sleeve ends and two hem corners. It returned seven points in only three of 22 views from nine recordings. Thirteen views were unassessable and nine uncertain. No definitive flatness decision was available. A shirt can cover a wider strip of the table while a sleeve remains folded underneath.
+
+\begin{figure}[t]
+\centering
+\newcommand{\wrists}[1]{\includegraphics[width=.486\linewidth]{left-#1.jpg}\hfill
+\includegraphics[width=.486\linewidth]{right-#1.jpg}}
+\newcommand{\observation}[5]{%
+\noindent\begin{minipage}[c]{.528\columnwidth}\wrists{#1}\end{minipage}\hfill
+\begin{minipage}[c]{.445\columnwidth}\footnotesize
+\textbf{#2} \\
+Scores $L=#3$, $R=#4$\\
+Evidence age #5 s
+\end{minipage}\par\smallskip}
+\observation{0}{Survey}{0.100}{0.133}{1.808}
+\observation{1}{Right grasp accepted}{0.000}{0.637}{1.336}
+\observation{2}{Left grasp accepted}{0.612}{0.624}{1.684}
+\observation{3}{Lift complete}{0.527}{0.551}{1.650}
+\observation{4}{Release requested}{0.627}{0.669}{1.608}
+\observation{5}{Next round requested}{0.000}{0.000}{1.014}
+\caption{Matched left and right wrist crops in R52. Each pair comes from the recorded control cycle. The scores refer to an earlier capture. Evidence age is the time between those observations.}
+\label{fig:wrist}
+\end{figure}
+
+\section{Discussion}
+\subsection{When to ask for a new view}
+The observed failure suggests rechecking both hands at a common time before separation and again during the lift. A controlled experiment could compare that rule with retention of the earlier approval. It should measure verified contact duration, coverage after placement and the extra time spent waiting for observations. The offline replay allows a human to pause a proposed action. A one-second age limit would request fresh evidence at all six illustrated decisions. Neither counterfactual was executed on the robot.
+
+\subsection{A human review decision}
+The public replay separates historical events from an operator's proposed next action. At row 20 the reviewer sees both wrist images and the age of the evidence. A pause for review prevents the illustrative replay from proposing a return. The two-point replay also accepts an edited free-hand mark, checks whether it belongs to the new image and preserves the original answer. Neither interface has a connection to robot hardware.
+
+A prospective comparison should distinguish cases where the operator corrects the target, requests another view or accepts the original choice. Counting interventions alone would penalize appropriate requests for clarification. One useful outcome is the fraction of wrong proposals corrected before execution, reported together with the number of correct proposals rejected.
+
+\subsection{Proposed transfer to greenhouse inspection}
+When a leaf moves, can an operator and a VLM identify the same partially hidden fruit? The analogous challenge is preserving target identity as the first intervention changes the scene. A proposed study would compare a carried-forward pixel, new per-view selection and persistent part identifiers in an editable 3D reconstruction. An operator could correct an anchor or veto a proposed viewpoint.
+
+The study would split recordings by plant, retain ambiguous cases in the coverage denominator and measure identity switches, 3D error and review time. Before each view change, the system could predict the newly visible area and compare it with the next observation. An initial physical study would use operator-reviewed camera positions. A time-varying neural representation could then be compared with depth snapshots on reidentification after occlusion. Attached plant tissue, dynamic neural representations and crop manipulation require their own validation.
+
+\subsection{Limits of the data}
+Operators could reset the scene, and the controller changed during development. Counts on the two dates cannot isolate the effect of any one change. The wrist test also uses visual labels. An empty jaw next to a fold can look similar to a stable grasp. The uncertain examples deserve a separate assessment with an independent contact reference.
+
+For a prospective garment test, an observer could judge whether the same material point follows each gripper throughout separation. The observer would review both wrist views and a fixed view without seeing the controller approvals. Occluded intervals would retain an unknown label. This would let the experiment measure agreement between the recorded event rule and continuous contact, while preserving the number of cases that the cameras could not resolve.
+
+\section{Conclusion}
+The recorded sequence shows that Qwen can choose and revise a target while geometry and scripted primitives produce bimanual motion. The most consequential discrepancy appeared between an approved grasp and continued physical retention. Evaluation should therefore preserve the source time of each judgment and check the object throughout the motion. The evidence covers garment unfolding within a laundry workflow. Full folding and greenhouse operation remain open tasks.
+
+\section*{Reproducibility}
+The \project{public project repository} contains anonymized event indices, wrist labels, marked images, silent excerpts and an offline viewer. Running \emph{python3 audit.py} recomputes the event counts, approval gaps, wrist scores and timing summaries. The release excludes hardware control, original sessions and model weights.
+
+\begin{thebibliography}{00}
+\bibitem{flingbot} H. Ha and S. Song, ``\href{https://proceedings.mlr.press/v164/ha22a.html}{FlingBot: The unreasonable effectiveness of dynamic manipulation for cloth unfolding},'' in \emph{Proc. Conf. Robot Learning}, vol. 164, 2022, pp. 24--33.
+\bibitem{som} J. Yang, H. Zhang, F. Li, X. Zou, C. Li, and J. Gao, ``\href{https://arxiv.org/abs/2310.11441}{Set-of-Mark prompting unleashes extraordinary visual grounding in GPT-4V},'' arXiv:2310.11441, 2023.
+\bibitem{voxposer} W. Huang, C. Wang, R. Zhang, Y. Li, J. Wu, and L. Fei-Fei, ``\href{https://proceedings.mlr.press/v229/huang23b.html}{VoxPoser: Composable 3D value maps for robotic manipulation with language models},'' in \emph{Proc. Conf. Robot Learning}, vol. 229, 2023, pp. 540--562.
+\bibitem{rekep} W. Huang, C. Wang, Y. Li, R. Zhang, and L. Fei-Fei, ``\href{https://proceedings.mlr.press/v270/huang25g.html}{ReKep: Spatio-temporal reasoning of relational keypoint constraints for robotic manipulation},'' in \emph{Proc. Conf. Robot Learning}, vol. 270, 2025, pp. 4573--4602.
+\end{thebibliography}
+\end{document}

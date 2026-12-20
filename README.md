@@ -1,6 +1,6 @@
 # VLM-Guided Bimanual Garment Unfolding Without a Learned Action Expert
 
-**From vision to action with Qwen** · [Technical report (PDF)](docs/technical-report.pdf) · [Methods and evidence](docs/technical-report.md) · [Replay instructions](#replay-the-decisions)
+**From vision to action with Qwen** · [IEEE-format report (PDF)](docs/technical-report.pdf) · [LaTeX](docs/technical-report.tex) · [Methods and evidence](docs/technical-report.md) · [Replay instructions](#replay-the-decisions)
 
 Can a vision-language model guide two robot arms through a task where **the first grasp changes the second target**? We tested this on a real shirt. Qwen selected numbered points and a leading hand, then chose a new target after the cloth moved. A geometric planner turned those decisions into motion without calling a trained action policy.
 
@@ -31,7 +31,7 @@ The planner logged **118 two-point proposals**. It marked 59 as invalid, recorde
 | [Left hand leads · 8×](media/reverse.mp4) | A different grasp order leads into another placement attempt. |
 | [Loss of contact · 4×](media/loss.mp4) | The left gripper appears empty as the arms separate. The controller still records a completed lift. |
 
-Across **65 physical runs** on 16–17 December 2026, 37 contained a grasp approval for each hand within one round. In 16, both approvals preceded a lift, outward and return motion markers, and a release request in that round. These counts describe controller events. The loss-of-contact example shows why video review is essential before counting physical successes.
+Across **65 physical runs** on 16–17 December 2026, 37 contained a grasp approval for each hand within one round. Across 16 runs, 26 release requests followed both approvals, a lift and outward and return motion markers in the same round. The two approvals were a median of **16 planning rows apart**. These counts describe controller events. The loss-of-contact example shows why video review is essential before counting physical successes.
 
 A separate wrist-image test classified **59 of 61 visually decidable observations** correctly. The other 35 of 96 observations were visually ambiguous. The [report](docs/technical-report.md#4-wrist-evidence-and-shape-estimation) separates grasp evidence, action execution and garment state.
 
@@ -46,8 +46,8 @@ Clone or download the repository and open `viewer.html` locally. Use the arrow k
 For a reproducible offline check, use Python 3.10+ with the standard library.
 
 ```sh
-git clone https://github.com/physical-ai-robot-learning/vlm-automatic-action-creation.git
-cd vlm-automatic-action-creation
+git clone https://github.com/physical-ai-robot-learning/vlm-garment-unfolding-without-action-experts.git
+cd vlm-garment-unfolding-without-action-experts
 python3 grounding.py
 python3 grounding.py --review-mark 3
 python3 audit.py
@@ -58,6 +58,10 @@ python3 -m unittest discover -s tests
 ```
 
 `grounding.py` interprets the two saved answers in image space. `audit.py` checks the summaries against 65 event traces and 96 wrist observations. `replay.py` recomputes the published counts and proposes discrete actions from logged labels and annotated context. Shortening the example age limit to one second makes all six observations request a fresh view. All scripts work offline. Live inference, robot drivers, raw sessions and model weights are outside this release.
+
+## Build the technical report
+
+The independent report uses the IEEEtran conference template. To rebuild it with [Tectonic](https://tectonic-typesetting.github.io/), run `cd docs && tectonic technical-report.tex` from the repository root. With a full TeX Live installation, run XeLaTeX twice from `docs/`. The figures use the published images in `media/`.
 
 ## Why this matters for greenhouse robotics
 

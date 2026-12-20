@@ -2,7 +2,7 @@
 
 **Technical report · Physical AI Robot Learning · 20 December 2026**
 
-[Project overview](../README.md) · [Illustrated PDF](technical-report.pdf) · [Offline viewer](../viewer.html)
+[Project overview](../README.md) · [IEEE-format PDF](technical-report.pdf) · [LaTeX source](technical-report.tex) · [Offline viewer](../viewer.html)
 
 ## 1. Research question
 
@@ -11,6 +11,8 @@ Can a vision-language model select useful actions for a deformable object when t
 We found a physical sequence in which Qwen selected two cloth candidates, chose the right hand first and re-localized the free hand after contact. The robot spread the shirt and put it down. The logged sequence required no learned action expert. The task still required calibrated geometry, a state machine, hand-designed motion primitives and local motion checks. The result establishes feasibility for a manipulation sequence. It does not establish a complete laundry-folding procedure or a task success rate.
 
 ## 2. From an image to an action
+
+The technical report situates this study alongside work on [dynamic cloth unfolding](https://proceedings.mlr.press/v164/ha22a.html), [numbered visual prompts](https://arxiv.org/abs/2310.11441), [spatial value maps](https://proceedings.mlr.press/v229/huang23b.html) and [relational keypoint constraints](https://proceedings.mlr.press/v270/huang25g.html). We did not perform a head-to-head benchmark against these systems.
 
 | Decision | Input | Output and use |
 |---|---|---|
@@ -67,6 +69,8 @@ We screened 157 launch folders dated 16–17 December 2026 in Korea. Of those, 1
 Except for the cycle row, each cell counts distinct runs. Categories overlap. One run can contain a miss, a retry and a release. There were 29 release markers across 18 runs. Day-to-day changes in task setup, controller versions and operator resets prevent a causal comparison between dates.
 
 **Counting rule.** Split each run at its recorded round boundaries. Within a single round, require one approval per hand before a lift-complete marker. Both an outward marker and a return marker must occur from that lift marker up to, but excluding, a subsequent release request. No additional ordering between those two markers is imposed. Count each qualifying run once. This allows asynchronous approvals and cannot verify simultaneous retention.
+
+**Timing of the two approvals.** Of 29 release requests, 26 in 16 runs satisfy this rule. For each qualifying release, select the latest qualifying lift. Take the final approval of each hand before that lift in the same round. The absolute difference between their planning row indices ranges from 9 to 77 with a median of 16. These are differences of logged indices. Elapsed time and camera age are separate quantities.
 
 **Decisions before execution.** Across the 65 traces there are 118 recorded two-point proposals. The planner logged 30 right-first and 27 left-first proposals, rejected 59 as invalid and left two without either suffix. Depth, separation and side ordering are possible rejection points. The aggregate flag does not identify which test failed. Free-hand searches separately returned 50 numbered selections and 57 no-candidate markers, including retries. These are event counts. A single run can contribute several.
 
