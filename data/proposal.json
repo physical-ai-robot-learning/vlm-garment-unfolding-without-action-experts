@@ -1,0 +1,15 @@
+{
+  "survey": {
+    "image": "media/candidates.jpg",
+    "size": [1024, 948],
+    "marks": {"1": [263, 505], "2": [327, 645], "3": [505, 543], "4": [747, 620], "5": [633, 467]},
+    "answer": {"action": "fling", "a": 2, "b": 4, "first": "right"}
+  },
+  "refresh": {
+    "image": "media/relocalize.jpg",
+    "size": [1024, 971],
+    "marks": {"1": [366, 485], "2": [260, 631], "3": [485, 697]},
+    "hand": "left",
+    "answer": {"mark": 2}
+  }
+}

@@ -1,0 +1,93 @@
+"""Rebuild run-level counts from the public list of cycle indices. Python 3.10+."""
+import json
+from collections import Counter
+from statistics import median, quantiles
+
+from replay import read
+
+EVENTS = ("round", "approach", "close", "ok_left", "ok_right", "miss", "lift", "lay", "back", "release")
+COUNTS = ("right_first", "left_first", "invalid", "other", "point_id", "no_marks")
+
+
+def analyze(row):
+    """Count a run once per criterion, regardless of the number of rounds."""
+    n = int(row["cycles"])
+    events = {k: list(map(int, row[k].split())) for k in EVENTS}
+    for key, indices in events.items():
+        if indices != sorted(set(indices)) or any(i < 0 or i >= n for i in indices):
+            raise ValueError(f"Invalid {key} events in {row['case']}")
+    out = Counter(accepted=1, cycles=n, release_events=len(events["release"]))
+    for key in ("approach", "close", "miss", "lift", "lay", "back", "release"):
+        out[key + "_runs"] = int(bool(events[key]))
+    out["either_runs"] = int(bool(events["ok_left"] or events["ok_right"]))
+    out["both_same_round_runs"] = out["chain_runs"] = 0
+    edges = [0, *events["round"], n]
+    for start, stop in zip(edges, edges[1:]):
+        segment = {k: [i for i in v if start <= i < stop] for k, v in events.items()}
+        if not segment["ok_left"] or not segment["ok_right"]:
+            continue
+        out["both_same_round_runs"] = 1
+        ready = max(segment["ok_left"][0], segment["ok_right"][0])
+        for lift in segment["lift"]:
+            for end in segment["release"]:
+                if (ready < lift < end and
+                        all(any(lift <= i < end for i in segment[k]) for k in ("lay", "back"))):
+                    out["chain_runs"] = 1
+    return out
+
+
+def wrist_audit():
+    rows = read("observations")
+    setup = read("scoring")[0]
+    threshold = float(setup["threshold"])
+    if len(rows) != int(setup["queries"]) or len({r["group"] for r in rows}) != int(setup["source_runs"]):
+        raise ValueError("Inconsistent wrist benchmark size")
+    counts = {hand: Counter() for hand in ("left", "right")}
+    groups = set()
+    for r in rows:
+        c = counts[r["hand"]]
+        c["total"] += 1
+        label = r["reference"]
+        if label == "uncertain":
+            c["uncertain"] += 1
+            continue
+        if label not in ("held", "empty"):
+            raise ValueError("Invalid reference label")
+        groups.add(r["group"])
+        held = float(r["score"]) >= threshold
+        c[("t" if held == (label == "held") else "f") + ("p" if held else "n")] += 1
+    for ref in read("wrist"):
+        for k in ("total", "uncertain", "tp", "tn", "fp", "fn"):
+            if counts[ref["hand"]][k] != int(ref[k]):
+                raise ValueError(f"Check wrist {k}")
+    times = [float(r["wall_ms"]) for r in rows]
+    summary = dict(scored_runs=len(groups), p50_ms=round(median(times), 4),
+                   p95_ms=round(quantiles(times, n=100, method="inclusive")[94], 4))
+    if any(float(setup[k]) != v for k, v in summary.items()):
+        raise ValueError("Check scored groups or latency")
+    return dict(by_hand={h: {k: c[k] for k in ("total", "uncertain", "tp", "tn", "fp", "fn")}
+                         for h, c in counts.items()}, **summary)
+
+
+def audit():
+    records = read("events")
+    if len({r["case"] for r in records}) != len(records):
+        raise ValueError("Duplicate run ID")
+    dates = {}
+    for expected in read("runs"):
+        day = expected["date"].replace("-", "")
+        actual = Counter()
+        for r in records:
+            if r["day"] == day:
+                actual.update(analyze(r))
+        for k, v in actual.items():
+            if v != int(expected[k]):
+                raise ValueError(f"Check {day} / {k}")
+        dates[day] = actual
+    if sum(d["accepted"] for d in dates.values()) != len(records):
+        raise ValueError("A recording has an unknown day")
+    return {"dates": dates, "wrist": wrist_audit(), "planner_events": {k: sum(int(r[k]) for r in records) for k in COUNTS}}
+
+
+if __name__ == "__main__":
+    print(json.dumps(audit(), indent=2))

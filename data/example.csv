@@ -1,0 +1,7 @@
+relative_s,event,left_score,right_score,left_label,right_label,evidence_age_s,table_offset_ms,log_index,context
+0.0,Survey the garment,0.1,0.133,empty,empty,1.808,32.1,0,acquire
+16.553,Right grasp accepted,0.0,0.637,empty,holding,1.336,-66.3,7,acquire
+36.476,Left grasp accepted,0.612,0.624,holding,holding,1.684,-132.0,16,acquire
+46.122,Lift complete,0.527,0.551,holding,holding,1.65,32.0,20,raised
+67.281,Release requested,0.627,0.669,holding,holding,1.608,-103.2,29,supported
+72.486,Next round requested,0.0,0.0,empty,empty,1.014,31.3,32,released

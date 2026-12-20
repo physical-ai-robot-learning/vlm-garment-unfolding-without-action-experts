@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' file:">
+<title>Recorded intervention · Qwen VLM</title>
+<style>
+:root{color-scheme:light;--ink:#0b2940;--muted:#506174;--teal:#006a63;--line:#cfdbdf}
+*{box-sizing:border-box}
+body{margin:auto;background:#f7f9f8;color:var(--ink);font:16px/1.46 -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:30px 4vw;max-width:1140px}
+header,nav,.notes{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{font-weight:600;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding-bottom:14px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.04em;margin:18px 0 3px}p{margin:4px 0 18px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.46fr 1fr;gap:26px;align-items:start}
+.panel{background:white;padding:18px;border:1px solid var(--line);border-radius:12px}
+img{display:block;width:100%;border-radius:5px}
+aside{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+h2{font-size:17px;margin:0 0 10px}
+section{padding:14px 0}section+section{border-top:1px solid var(--line)}
+small{font-size:13px;color:var(--muted)}
+b, a{color:var(--teal)}.mono{font-variant-numeric:tabular-nums}
+.scores{margin:7px 0 0;line-height:1.32}.score{font-size:24px; font-weight:700}
+meter{width:100%;height:12px}meter::-webkit-meter-optimum-value{background:var(--teal)}
+button{border:1px solid #9bafb7;color:var(--ink);background:white;border-radius:6px;cursor:pointer;font-weight:600;font-size:14px;padding:12px 10px;flex:1;white-space:nowrap}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:white}
+button:focus-visible{outline:3px solid #db8f1b;outline-offset:2px}
+nav{margin-top:20px;gap:6px} .review{background:#fff1db;padding:13px;border-radius:8px;font-size:14px}
+.notes{font-size:14px;margin-top:14px}#annotation{margin:0;min-height:3em;color:var(--ink);font-size:15px}label{display:block;margin-top:5px}
+@media(max-width:740px){.grid{grid-template-columns:1fr;gap:8px}body{padding:14px}.panel{padding:10px}button{flex:1 1 30%}}
+</style>
+<header><b>From vision to action</b><span>Offline replay &nbsp; / &nbsp; 01</span></header>
+<main>
+<h1 id="event">Right grasp accepted</h1>
+<p><span id="clock" class="mono"></span> &nbsp;·&nbsp; Qwen VLM + geometric planning &nbsp;·&nbsp; No learned action expert</p>
+<div class="grid">
+<div class="panel"><img id="top" width="520" style="height:auto" alt="Recorded overhead view of the blue shirt and grippers">
+<div class="notes"><b>Overhead RGB</b><span id="sync"></span></div></div>
+<div>
+<aside id="hands"></aside>
+<section><h2>What the controller recorded</h2><p id="annotation"></p><small id="age"></small></section>
+<section class="review">
+<strong>Try a review decision</strong>
+<label><input id="check" type="checkbox"> Pause this example for a human check</label>
+<div id="intent" aria-live="polite"></div>
+</section>
+</div></div>
+<nav aria-label="Observation index" id="tabs"></nav>
+<p class="notes"><span>Choose a moment or use the arrow keys. Times follow the observation clock.</span><a href="media/spread.mp4">Watch 8× clip</a></p>
+<small>Reconstruction from logged events. The two wrist views come from the control cycle. The asynchronous evidence comes from an earlier capture. The review control changes only the offline illustration.</small>
+</main>
+<script>
+const frames = [{"relative_s": "0.0", "event": "Survey the garment", "left_score": "0.1", "right_score": "0.133", "left_label": "empty", "right_label": "empty", "evidence_age_s": "1.808", "table_offset_ms": "32.1", "log_index": "0", "context": "acquire", "intent": "locate a first grasp"}, {"relative_s": "16.553", "event": "Right grasp accepted", "left_score": "0.0", "right_score": "0.637", "left_label": "empty", "right_label": "holding", "evidence_age_s": "1.336", "table_offset_ms": "-66.3", "log_index": "7", "context": "acquire", "intent": "retain right and locate left"}, {"relative_s": "36.476", "event": "Left grasp accepted", "left_score": "0.612", "right_score": "0.624", "left_label": "holding", "right_label": "holding", "evidence_age_s": "1.684", "table_offset_ms": "-132.0", "log_index": "16", "context": "acquire", "intent": "check the pair before spreading"}, {"relative_s": "46.122", "event": "Lift complete", "left_score": "0.527", "right_score": "0.551", "left_label": "holding", "right_label": "holding", "evidence_age_s": "1.65", "table_offset_ms": "32.0", "log_index": "20", "context": "raised", "intent": "plan a supported return"}, {"relative_s": "67.281", "event": "Release requested", "left_score": "0.627", "right_score": "0.669", "left_label": "holding", "right_label": "holding", "evidence_age_s": "1.608", "table_offset_ms": "-103.2", "log_index": "29", "context": "supported", "intent": "propose release for review"}, {"relative_s": "72.486", "event": "Next round requested", "left_score": "0.0", "right_score": "0.0", "left_label": "empty", "right_label": "empty", "evidence_age_s": "1.014", "table_offset_ms": "31.3", "log_index": "32", "context": "released", "intent": "inspect the result"}];
+const labels = ['Survey','Right grasp','Left grasp','Spread','Release','Inspect'];
+const notes = [
+ 'The shirt is bunched. The controller requests a new plan before either grasp.',
+ 'The right jaw retains the shirt. The planner refreshes the other target after the cloth moves.',
+ 'Both grasps have passed the controller checks. The next operation requires a pair check.',
+ 'The arms have separated. The controller ends its lifting segment and starts placing the shirt.',
+ 'The return stroke has finished. The controller requests release while the previous view still shows cloth in both jaws.',
+ 'The shirt occupies a wider strip on the table. Folds remain and the controller asks for a new round.'
+];
+const id = key => document.getElementById(key);
+let selected = 0;
+function show(i){
+ selected = (i+frames.length)%frames.length;
+ const r = frames[selected];
+ id('event').textContent=r.event;
+ id('clock').textContent='+'+Number(r.relative_s).toFixed(2)+' s   /   Log row '+r.log_index;
+ id('sync').textContent='Frame offset '+r.table_offset_ms+' ms';
+ id('top').src='media/spread-'+String(r.log_index).padStart(2,'0')+'.jpg';
+ id('hands').replaceChildren();
+ for (const h of ['left','right']){
+   const box=document.createElement('div'), val=Number(r[h+'_score']);
+   box.innerHTML='<h2>'+h[0].toUpperCase()+h.slice(1)+' wrist</h2><img alt="'+h+' jaw crop" src="media/'+h+'-'+selected+'.jpg"><div class="scores"><span class="score mono">'+val.toFixed(3)+'</span> &nbsp;'+r[h+'_label']+'</div><meter aria-label="'+h+' grasp score" value="'+val+'" max="1"></meter>';
+   id('hands').append(box);
+ }
+ id('age').textContent='Earlier evidence by '+Number(r.evidence_age_s).toFixed(3)+' s';
+ id('annotation').textContent=notes[selected];
+ id('intent').textContent=id('check').checked?'Reference intent — pause for review':'Reference intent — '+r.intent;
+ [...id('tabs').children].forEach((b,k)=>b.setAttribute('aria-pressed',String(k===selected)));
+}
+labels.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v;b.onclick=()=>show(i);id('tabs').append(b);});
+id('check').onchange=()=>show(selected);
+document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();show(selected+(e.key==='ArrowRight'?1:-1));}});
+show(3);
+</script>
+</html>
