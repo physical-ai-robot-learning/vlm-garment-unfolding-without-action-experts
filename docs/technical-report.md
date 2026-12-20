@@ -6,9 +6,17 @@
 
 ## 1. Research question
 
-Can a vision-language model select useful actions for a deformable object when touching it changes the scene? We studied the unfolding step of laundry handling on a physical dual-arm robot. A first grasp can move the target for the other hand, a closed jaw can miss the fabric, and a finished trajectory can leave the shirt folded over itself. Each creates a new visual question.
+Can a vision-language model select useful actions for a deformable object when touching it changes the scene? This study examines garment unfolding on a physical dual-arm robot. A first grasp can move the target for the other hand, a closed jaw can miss the fabric, and a finished trajectory can leave the shirt folded over itself. Each creates a new visual question.
 
-We found a physical sequence in which Qwen selected two cloth candidates, chose the right hand first and re-localized the free hand after contact. The robot spread the shirt and put it down. The logged sequence required no learned action expert. The task still required calibrated geometry, a state machine, hand-designed motion primitives and local motion checks. The result establishes feasibility for a manipulation sequence. It does not establish a complete laundry-folding procedure or a task success rate.
+In one physical sequence, Qwen selected two cloth candidates, chose the right hand first and re-localized the free hand after contact. The robot spread the shirt and put it down. The logged sequence required no learned action expert. The task still required calibrated geometry, a state machine, hand-designed motion primitives and local motion checks. The result establishes feasibility for a manipulation sequence. It does not establish a complete laundry-folding procedure or a task success rate.
+
+### Why separate target selection from motion generation?
+
+The [single-sleeve trial on 2 November](https://github.com/physical-ai-robot-learning/egocentric-garment-manipulation/blob/main/docs/history.md#pinching-10-30--11-02-first-real-robot-grasps-trials-not-counted) and a [two-handed spread on 4 December](https://github.com/physical-ai-robot-learning/egocentric-garment-manipulation/blob/main/media/README.md#bimanual-spread-on-4-december-2026) bracket about a month of work on a policy learned from egocentric HandUMI demonstrations. On the existing platform, I spent about one additional day extending the sequence with Qwen. The robot updated the second target, spread the shirt, put it down and requested another round. The Qwen logs cover two calendar dates. The one-day estimate describes incremental development effort. The earlier work had already established the hardware and calibration, and the milestones differ in scope.
+
+In an [earlier study with wearable demonstrations](https://github.com/physical-ai-robot-learning/egocentric-garment-manipulation/blob/main/report/evidence/contact/README.md#4-recovering-examples-for-the-underrepresented-direction), preparing a regrasp example required aligning camera observations, estimating the jaw trajectories and checking inverse kinematics for both arms. Of 49 candidate windows from one recording session, 17 supplied all 32 target steps. Masking invalid steps in 12 partial windows recovered another 259 targets. These counts describe the work involved in preparing that dataset. The two studies used different protocols.
+
+A shirt can take on a new shape with every lift, yet an approach to a raised fold still follows familiar constraints. I separated the choice of *where* to grasp from the calculation of *how* to reach it. In R52, the planner could use the second visual answer immediately. It recomputed the goal using the depth in the refreshed view and reused the motion routines. The change in cloth geometry required no additional demonstration or training update during that attempt.
 
 ## 2. From an image to an action
 
@@ -22,7 +30,7 @@ The technical report situates this study alongside work on [dynamic cloth unfold
 | Did a hand actually acquire cloth? | Temporal wrist crops, overhead evidence and gripper state | Recheck after closure. Retain a verified hand while locating a new free-hand target. A miss can trigger another attempt. |
 | What motion follows? | Approved targets and current task state | Generate geometric segments for approach, acquisition, lift, separation, return and release. Reobserve the table before choosing the next round. |
 
-The reviewed execution branch requires Qwen. It starts a hold segment, then the scripted planner supplies the arm and jaw targets. The branch bypasses the diffusion action generator. Inverse kinematics and local checks remain downstream. The archive spans development revisions, so the code review describes the inspected branch. We cannot certify a byte-identical implementation for every archived run.
+The reviewed execution branch requires Qwen. It starts a hold segment, then the scripted planner supplies the arm and jaw targets. The branch bypasses the diffusion action generator. Inverse kinematics and local checks remain downstream. The archive spans development revisions, so the code review describes the inspected branch. The implementation may have changed between archived runs.
 
 ### Two independent answers from one attempt
 
@@ -50,7 +58,7 @@ The mean absolute error averages normalized horizontal discrepancies across stro
 
 ## 3. Evidence from physical runs
 
-We screened 157 launch folders dated 16–17 December 2026 in Korea. Of those, 141 contained cycle logs and 65 contained a scripted action marker. Each of the 65 had a matching execution summary, a committed Qwen decision and at least one command recorded as sent and accepted. Acceptance is checked at run level. A single accepted command does not validate every later event.
+The review covered 157 launch folders dated 16–17 December 2026 in Korea. Of those, 141 contained cycle logs and 65 contained a scripted action marker. Each of the 65 had a matching execution summary, a committed Qwen decision and at least one command recorded as sent and accepted. Acceptance is checked at run level. A single accepted command does not validate every later event.
 
 | Recorded criterion | Dec 16 | Dec 17 | Total |
 |---|---:|---:|---:|
@@ -84,15 +92,15 @@ Except for the cycle row, each cell counts distinct runs. Categories overlap. On
 | [R37 · left first](../media/reverse.mp4) | ![Left grasp](../media/reverse-10.jpg) | ![Second example of spreading](../media/reverse-26.jpg) | ![Second placement](../media/reverse-39.jpg) |
 | [R58 · loss of contact](../media/loss.mp4) | ![Controller approves left grasp](../media/loss-76.jpg) | ![Left jaw looks empty](../media/loss-78.jpg) | ![Table view after release](../media/loss-85.jpg) |
 
-All three excerpts come from 17 December. The silent table crops cover about 72.5 seconds at 8×, 75.7 seconds at 8× and 17.2 seconds at 4× respectively. The clips sample the nearest available camera frames on a regular time grid. Playback can repeat a frame. We reviewed sampled views around the 29 releases and selected contrasting examples. This was a qualitative review without frame-by-frame success labels across the cohort.
+All three excerpts come from 17 December. The silent table crops cover about 72.5 seconds at 8×, 75.7 seconds at 8× and 17.2 seconds at 4× respectively. The clips sample the nearest available camera frames on a regular time grid. Playback can repeat a frame. The three excerpts were selected after reviewing sampled views around the 29 release requests. This was a qualitative review without frame-by-frame success labels across the cohort.
 
-R58 demonstrates the limit of event scoring. In the second round the controller approved the right and left grasps at rows 59 and 76, recorded a completed lift at 78 and requested release at 81. At row 78 the cloth is concentrated on the right and the left gripper appears empty. That round satisfies the event rule. We cannot infer continued contact from that rule alone.
+R58 demonstrates the limit of event scoring. In the second round the controller approved the right and left grasps at rows 59 and 76, recorded a completed lift at 78 and requested release at 81. At row 78 the cloth is concentrated on the right and the left gripper appears empty. That round satisfies the event rule. The event rule alone cannot establish continued contact.
 
 ## 4. Wrist evidence and shape estimation
 
 **Wrist question.** Does the newest frame show fabric captured by this gripper? The offline test uses a 288 × 888 JPEG containing three chronological fingertip crops, oldest at the top. This isolates a visual question from the live controller's fused grasp decisions.
 
-We selected closure episodes from 16 December. Each required a preceding open state, a sustained closed observation and a nearby table frame within 250 ms. The sampler preferred the second eligible observation within a closure, fell back to the first, and spread selections across recordings before taking repeats. The 96 inputs include 48 per hand from 50 runs. Twenty-four source runs overlap the physical cohort. Clear labels span 39 runs. Several observations can come from the same run.
+The test used closure episodes from 16 December. Each required a preceding open state, a sustained closed observation and a nearby table frame within 250 ms. The sampler preferred the second eligible observation within a closure, fell back to the first, and spread selections across recordings before taking repeats. The 96 inputs include 48 per hand from 50 runs. Twenty-four source runs overlap the physical cohort. Clear labels span 39 runs. Several observations can come from the same run.
 
 The saved test used Qwen4-35B-A3B, UD-IQ2_S quantization, an F16 vision projector and llama.cpp on one RTX 4090. The binary score is `exp(log P(A)) / (exp(log P(A)) + exp(log P(B)))`, where A means held and B means empty. The test calls a score of at least 0.40 held. This relative score is not a calibrated probability of mechanical retention.
 
@@ -101,6 +109,8 @@ The saved test used Qwen4-35B-A3B, UD-IQ2_S quantization, an F16 vision projecto
 | Left | 48 | 19 | 11 | 17 | 0 | 1 | 28/29 |
 | Right | 48 | 16 | 14 | 17 | 0 | 1 | 31/32 |
 | Combined | 96 | 35 | 25 | 34 | 0 | 2 | 59/61 |
+
+At the recorded threshold, 13 of the 35 uncertain observations scored as held. This leaves 13 of 38 positive predictions without a definitive reference. The [observation table](../data/observations.csv) retains those rows so that a reviewer can inspect them separately.
 
 Visual reference coverage was **61/96 (63.5%)**. Accuracy on that subset was **96.7%**, with 25/27 held cases recovered and 0/34 empty cases called held. Excluding ambiguous observations can materially inflate apparent performance. Zero observed false positives on a small subset provides limited evidence about the next grasp. These labels reflect visible contact, with no independent force measurement.
 
@@ -129,16 +139,23 @@ The nearest overhead frame differs from the cycle observation by up to 132 ms. T
 
 **What the release reproduces.** [The trace](../data/example.csv) includes recorded labels and scores plus an editorial context field. The reference replay combines these fields into symbolic actions. It has no model, camera or actuator connection. At row 20 a reviewer can interrupt the proposed return. At a one-second evidence limit, all six rows request a fresh observation. These are counterfactual checks. Neither action rewrites the archived events. The public data support recalculating the summaries and replaying selected decisions. Repeating live inference or reproducing all physical runs would require the original inputs, calibration and control stack.
 
-## 6. From cloth to a greenhouse experiment
+## 6. The cost of adapting a grasp
 
-**Proposed question.** Can an operator and a VLM keep track of the same partially hidden fruit when a nearby leaf moves? The garment experiments motivate the question because the initial intervention changes both visibility and reachability. Plants add attachments, damage risk and distractors that a loose shirt does not model. We have no crop or greenhouse outcomes in this study.
+R52 shows how one target update can reuse an existing motion routine. R58 shows what makes the comparison harder. A robot that finishes its motion quickly after losing the cloth has spent time and energy without completing the intended spread. Any efficiency comparison needs an independently verified outcome.
 
-| Study component | Proposed implementation | Measurement |
-|---|---|---|
-| Visual question answering | Ask which fruit cluster is visible and which leaf obscures it. Permit an explicit unknown answer. | Correct part and occluder among visible cases, plus coverage |
-| Editable 3D scene | Associate calibrated multi-view depth with persistent part IDs. Let the operator split or merge a leaf and revise an anchor. | Identity switches and 3D localization error on visible landmarks |
-| Temporal representation | Add timestamps, observation confidence and occlusion state. Evaluate a dynamic neural representation against stored depth snapshots. | Reidentification after occlusion and uncertainty under missing evidence |
-| Predictive modeling | Predict which previously hidden area a candidate viewpoint would expose. Compare against the next acquired view. | Predicted and observed visibility gain, with calibration error |
-| Human intervention | Let an operator approve, edit, defer or veto an inspection target. Invalidate the old proposal after a scene change. | Wrong-target proposals, corrections, review time and abstentions |
+### Proposed comparison on matched layouts
 
-Begin with recorded views and human-annotated part identity. Compare carrying a point forward, re-grounding on each image, and re-grounding with persistent 3D identity. Use the same occlusions across conditions, split by plant and keep ambiguous cases in the coverage denominator. A first robot study would be limited to operator-reviewed viewing positions. Physical crop manipulation and editable 4D neural reconstruction remain future work.
+Reserve a set of unseen garment layouts and photograph each reset. Run three conditions in counterbalanced order with the same cameras, arms, motion limits and time budget. In the first condition, keep the initial second target if it still passes the safety checks. In the second, request a new Qwen selection after the first grasp and regenerate the motion from depth. In the third, use a trained action expert. The first two conditions isolate the effect of a new visual decision. The third compares the complete systems. Keep rejected targets, retries, timeouts and operator resets in the records.
+
+| Question | Measurement |
+|---|---|
+| How much preparation is needed? | Log operator time for demonstrations, synchronization, filtering, calibration, primitive design, prompt development, training and validation. Record which components already existed before each condition. |
+| How accurately does the robot execute a target? | For trials with explicit 3D targets, measure jaw position at closure against the commanded target. In all three conditions independently label whether the intended cloth region entered the jaw. Record target motion separately from arm tracking error. |
+| Does the grasp last? | A reviewer blind to the method checks both wrist views and the table view through separation. Report confirmed retention, visible loss and unresolved intervals. Measure how much cloth is exposed after placement. |
+| Where does the energy go? | Meter workstation and robot energy separately. Report one-time adaptation energy, energy per attempt and total energy per verified spread over a stated workload. Include inference, failed attempts and retries. Report wall time separately. |
+
+For a workload of **N** attempts, divide the sum of preparation energy and energy for all **N** attempts by the number of independently verified spreads. If no spread is verified, give the counts and energy totals and leave the ratio undefined. Report results at several workloads because fixed preparation cost and recurring inference cost scale differently. The archive lacks matched energy and positioning measurements, so these comparisons remain open.
+
+### When to ask for another look
+
+A useful extension would attach each candidate to its source image, capture time and a 3D estimate of the cloth region. After a fold moves, a reviewer could correct the correspondence, ask for another view or decline to act. Compare fresh selection alone with maintaining an editable 3D record across views. Measure how often the same region is recovered after occlusion, how often a correction changes the final grasp and how long the additional observation takes. The current replay supports edits to saved decisions only.

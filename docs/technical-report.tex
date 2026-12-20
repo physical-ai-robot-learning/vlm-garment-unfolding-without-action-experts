@@ -45,7 +45,7 @@ The contribution is an auditable account of what the VLM chose, how the robot co
 \section{Related Work}
 Ha and Song studied dynamic cloth unfolding with a learned policy and measured cloth coverage~\cite{flingbot}. The present archive supports a different question about the relationship between a visual decision and its physical execution. It does not provide a matched coverage benchmark.
 
-Set-of-Mark prompting provides a way to refer to image regions by explicit labels~\cite{som}. VoxPoser uses spatial value maps to connect language and motion~\cite{voxposer}, while ReKep expresses manipulation in terms of keypoint constraints over time~\cite{rekep}. Here the model chooses among a finite set of visible points. The geometric planner owns the conversion to arm targets. Saving the marked views makes the choice inspectable even when the cloth moves.
+Set-of-Mark prompting provides a way to refer to image regions by explicit labels~\cite{som}. VoxPoser uses spatial value maps to connect language and motion~\cite{voxposer}, while ReKep expresses manipulation in terms of keypoint constraints over time~\cite{rekep}. Here the model chooses among a finite set of visible points. The geometric planner converts these choices to arm targets. Saving the marked views makes the choice inspectable even when the cloth moves.
 
 \section{From Visual Decisions to Motion}
 \subsection{Planning in the current view}
@@ -170,7 +170,7 @@ Total & 96 & 25 & 34 & 0 & 2 & 35\\
 \end{table}
 
 \subsection{Wrist evidence, delay and garment shape}
-Table~\ref{tab:wrist} yields 61 decidable observations from 39 recordings, or 63.5\% coverage. Accuracy on that subset was 59/61 (96.7\%). The test recovered 25/27 visibly held examples and called none of the 34 visibly empty cases held. Ambiguous views account for 35/96 observations. The small sample and repeated recordings constrain generalization, particularly to those ambiguous cases.
+Table~\ref{tab:wrist} yields 61 decidable observations from 39 recordings, or 63.5\% coverage. Accuracy on that subset was 59/61 (96.7\%). The test recovered 25/27 visibly held examples and called none of the 34 visibly empty cases held. Of 38 positive predictions, 13 had an uncertain visual reference. Repeated observations from the same runs limit generalization.
 
 After three warm-ups, median local wall time for the 96 queries was 160.95 ms and the 95th percentile was 165.99 ms. Timing includes constructing a request from in-memory JPEG bytes, a local server call and score extraction. Camera capture, transport between machines and physical motion are outside that timer.
 
@@ -206,12 +206,12 @@ The observed failure suggests rechecking both hands at a common time before sepa
 \subsection{A human review decision}
 The public replay separates historical events from an operator's proposed next action. At row 20 the reviewer sees both wrist images and the age of the evidence. A pause for review prevents the illustrative replay from proposing a return. The two-point replay also accepts an edited free-hand mark, checks whether it belongs to the new image and preserves the original answer. Neither interface has a connection to robot hardware.
 
-A prospective comparison should distinguish cases where the operator corrects the target, requests another view or accepts the original choice. Counting interventions alone would penalize appropriate requests for clarification. One useful outcome is the fraction of wrong proposals corrected before execution, reported together with the number of correct proposals rejected.
+An editable 3D record could link each candidate to its source view. After a fold moves, an operator could correct the correspondence or request a new view. A comparison with independent per-view selection should measure identity switches, wrong grasps prevented and review time.
 
-\subsection{Proposed transfer to greenhouse inspection}
-When a leaf moves, can an operator and a VLM identify the same partially hidden fruit? The analogous challenge is preserving target identity as the first intervention changes the scene. A proposed study would compare a carried-forward pixel, new per-view selection and persistent part identifiers in an editable 3D reconstruction. An operator could correct an anchor or veto a proposed viewpoint.
+\subsection{The cost of adapting a grasp}
+In earlier work with egocentric HandUMI demonstrations, progressing from a single-sleeve grasp on 2 November to a recorded two-handed spread on 4 December took about a month~\cite{handumi}. On the existing platform, I spent about one further day developing the Qwen sequence through placement and a request for another round. This is an estimate of incremental development effort. The archive spans two calendar dates, and the later work reused the calibrated setup.
 
-The study would split recordings by plant, retain ambiguous cases in the coverage denominator and measure identity switches, 3D error and review time. Before each view change, the system could predict the newly visible area and compare it with the next observation. An initial physical study would use operator-reviewed camera positions. A time-varying neural representation could then be compared with depth snapshots on reidentification after occlusion. Attached plant tissue, dynamic neural representations and crop manipulation require their own validation.
+In R52 the new grasp required a visual query and a geometric update while the approach and closure routines stayed fixed. To measure the trade-off, compare a fixed second target, a refreshed target and a trained action expert on matched layouts. Record preparation hours, training and inference energy, and energy per verified spread including retries. Measure jaw placement error relative to the commanded point separately from cloth retention. The present data cannot establish a speedup or an energy or accuracy advantage.
 
 \subsection{Limits of the data}
 Operators could reset the scene, and the controller changed during development. Counts on the two dates cannot isolate the effect of any one change. The wrist test also uses visual labels. An empty jaw next to a fold can look similar to a stable grasp. The uncertain examples deserve a separate assessment with an independent contact reference.
@@ -219,7 +219,7 @@ Operators could reset the scene, and the controller changed during development. 
 For a prospective garment test, an observer could judge whether the same material point follows each gripper throughout separation. The observer would review both wrist views and a fixed view without seeing the controller approvals. Occluded intervals would retain an unknown label. This would let the experiment measure agreement between the recorded event rule and continuous contact, while preserving the number of cases that the cameras could not resolve.
 
 \section{Conclusion}
-The recorded sequence shows that Qwen can choose and revise a target while geometry and scripted primitives produce bimanual motion. The most consequential discrepancy appeared between an approved grasp and continued physical retention. Evaluation should therefore preserve the source time of each judgment and check the object throughout the motion. The evidence covers garment unfolding within a laundry workflow. Full folding and greenhouse operation remain open tasks.
+The recorded sequence shows that Qwen can choose and revise a target while geometry and scripted primitives produce bimanual motion. The most consequential discrepancy appeared between an approved grasp and continued physical retention. Evaluation should therefore preserve the source time of each judgment and check the object throughout the motion. The evidence covers garment unfolding within a laundry workflow. A complete fold remains an open task.
 
 \section*{Reproducibility}
 The \project{public project repository} contains anonymized event indices, wrist labels, marked images, silent excerpts and an offline viewer. Running \emph{python3 audit.py} recomputes the event counts, approval gaps, wrist scores and timing summaries. The release excludes hardware control, original sessions and model weights.
@@ -229,5 +229,6 @@ The \project{public project repository} contains anonymized event indices, wrist
 \bibitem{som} J. Yang, H. Zhang, F. Li, X. Zou, C. Li, and J. Gao, ``\href{https://arxiv.org/abs/2310.11441}{Set-of-Mark prompting unleashes extraordinary visual grounding in GPT-4V},'' arXiv:2310.11441, 2023.
 \bibitem{voxposer} W. Huang, C. Wang, R. Zhang, Y. Li, J. Wu, and L. Fei-Fei, ``\href{https://proceedings.mlr.press/v229/huang23b.html}{VoxPoser: Composable 3D value maps for robotic manipulation with language models},'' in \emph{Proc. Conf. Robot Learning}, vol. 229, 2023, pp. 540--562.
 \bibitem{rekep} W. Huang, C. Wang, Y. Li, R. Zhang, and L. Fei-Fei, ``\href{https://proceedings.mlr.press/v270/huang25g.html}{ReKep: Spatio-temporal reasoning of relational keypoint constraints for robotic manipulation},'' in \emph{Proc. Conf. Robot Learning}, vol. 270, 2025, pp. 4573--4602.
+\bibitem{handumi} J. H. Lee, ``\href{https://github.com/physical-ai-robot-learning/egocentric-garment-manipulation/blob/main/report/report_en.pdf}{Contact timing and bimanual spreading in garment policies learned from wearable demonstrations},'' Physical AI Robot Learning, Tech. Rep., Dec. 2026.
 \end{thebibliography}
 \end{document}
