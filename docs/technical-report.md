@@ -2,7 +2,7 @@
 
 **Technical report · Physical AI Robot Learning · 20 December 2026**
 
-[Project overview](../README.md) · [IEEE-format PDF](technical-report.pdf) · [LaTeX source](technical-report.tex) · [Offline viewer](../viewer.html)
+[Project overview](../README.md) · [IEEE-format PDF](technical-report.pdf) · [LaTeX source](technical-report.tex)
 
 ## 1. Research question
 
@@ -41,7 +41,7 @@ The reviewed execution branch requires Qwen. It starts a hold segment, then the 
 
 The saved response is drawn in red on each planner image. `fling` is the software label for the two-point branch. It makes no claim about ballistic flight. The planner assigns the two targets by horizontal order, separately from which hand moves first. Row 1 records the proposal, row 7 a right-hand approval, row 8 a request for fresh left-hand candidates and row 10 the new point selection.
 
-The approximate centers of mark 2 are (327, 645) in the first 1024 × 948 image and (260, 631) in the later 1024 × 971 image. These are independently cropped views. Subtracting the pixel coordinates would not recover cloth displacement. A reference to a point must include its view. [Grounding replay](../grounding.py) demonstrates this distinction and rejects marks missing from the refreshed view.
+The approximate centers of mark 2 are (327, 645) in the first 1024 × 948 image and (260, 631) in the later 1024 × 971 image. These are independently cropped views. Subtracting the pixel coordinates would not recover cloth displacement. A reference to a point must include its view. The [coordinate check](../grounding.py) rejects any mark absent from the view in which it was selected.
 
 ### A data-informed motion prior
 
@@ -120,11 +120,9 @@ After three warm-up requests, median wall time across all 96 queries was **160.9
 
 **Shape question.** Did the shirt become flat? A separate retrospective check looked for the neckline, two shoulders, two sleeve ends and two hem corners in 22 views from nine recordings. Only three views returned seven points. The check marked 13 views unassessable and nine uncertain. It made no definitive flatness decisions on this panel. A low height or a larger silhouette alone can hide a folded sleeve. [Landmark counts](../data/landmarks.csv)
 
-## 5. Reconstructing one decision
+## 5. When was the visual evidence captured?
 
-![Offline decision review with two wrist views and an overhead view](../media/replay.png)
-
-The [viewer](../viewer.html) reconstructs six points in R52. Qwen decisions are joined by their source camera timestamps, with unique handoffs and matching commit records. The saved left and right labels agree with the control log at the six selected rows. The wrist crops come from the corresponding logged control cycles. Table frames are the nearest stored observations. The Qwen evidence predates those control observations.
+The [six recorded observations from R52](../data/example.csv) pair each controller event with the age of the image used for the wrist judgment. The two grasp approvals occurred 19.923 seconds apart. When the controller recorded lift completion, the source image for the wrist scores was already 1.650 seconds old. Those scores describe what the cameras saw earlier in the motion.
 
 | Row | Elapsed (s) | Recorded event | Left score | Right score | Evidence age (s) |
 |---:|---:|---|---:|---:|---:|
@@ -135,9 +133,9 @@ The [viewer](../viewer.html) reconstructs six points in R52. Qwen decisions are 
 | 29 | 67.281 | Release requested | 0.627 | 0.669 | 1.608 |
 | 32 | 72.486 | Next round requested | 0.000 | 0.000 | 1.014 |
 
-The nearest overhead frame differs from the cycle observation by up to 132 ms. The age column measures the difference between the observation clock and the source capture for the decision. This includes asynchronous reuse and differs from single-query inference time. The current images cannot be assumed to be the exact inputs that generated the displayed scores.
+The nearest stored overhead frame was within 132 ms of each control observation. The age in the last column measures a different interval. It runs from the capture used for the visual judgment to the control observation. This includes time spent reusing an earlier judgment. It can exceed the duration of a single model query.
 
-**What the release reproduces.** [The trace](../data/example.csv) includes recorded labels and scores plus an editorial context field. The reference replay combines these fields into symbolic actions. It has no model, camera or actuator connection. At row 20 a reviewer can interrupt the proposed return. At a one-second evidence limit, all six rows request a fresh observation. These are counterfactual checks. Neither action rewrites the archived events. The public data support recalculating the summaries and replaying selected decisions. Repeating live inference or reproducing all physical runs would require the original inputs, calibration and control stack.
+The [event audit](../audit.py) recomputes counts and timing summaries from the public recordings' annotations. The original camera streams, model weights and robot drivers are outside the release.
 
 ## 6. The cost of adapting a grasp
 
@@ -158,4 +156,4 @@ For a workload of **N** attempts, divide the sum of preparation energy and energ
 
 ### When to ask for another look
 
-A useful extension would attach each candidate to its source image, capture time and a 3D estimate of the cloth region. After a fold moves, a reviewer could correct the correspondence, ask for another view or decline to act. Compare fresh selection alone with maintaining an editable 3D record across views. Measure how often the same region is recovered after occlusion, how often a correction changes the final grasp and how long the additional observation takes. The current replay supports edits to saved decisions only.
+A useful extension would attach each candidate to its source image, capture time and a 3D estimate of the cloth region. After a fold moves, a reviewer could correct the correspondence, ask for another view or decline to act. Compare fresh selection alone with maintaining an editable 3D record across views. Measure how often the same region is recovered after occlusion, how often a correction changes the final grasp and how long the additional observation takes.

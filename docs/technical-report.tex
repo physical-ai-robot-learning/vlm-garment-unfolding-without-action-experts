@@ -32,7 +32,7 @@ A shirt changes shape when the first gripper lifts it. A second target that look
 
 This study asks whether a VLM can guide that decision on a physical robot without a separately trained action expert. Here, an action expert means a learned policy that generates arm or gripper trajectories from the observed scene. Qwen is a learned visual decision maker. The system also uses task-specific geometry, a state machine and a shared timing curve derived from demonstrations. The execution branch examined here bypasses the diffusion action policy.
 
-The contribution is an auditable account of what the VLM chose, how the robot converted that choice into motion, and where evidence of task completion breaks down. A public replay links the two targeting queries to a physical sequence. A separate analysis measures the gap between hand approvals and examines a case where contact did not visibly persist.
+The contribution is an auditable account of what the VLM chose, how the robot converted that choice into motion, and where evidence of task completion breaks down. Two saved candidate images and the corresponding Qwen responses document how the second target was selected in R52. A separate analysis measures the gap between hand approvals and examines a case where contact did not visibly persist.
 
 \begin{figure}[t]
 \centering
@@ -56,7 +56,7 @@ For a two-point proposal the planner assigns the image-left and image-right cand
 \subsection{Re-observing the free hand's target}
 Let $I_t$ be a view and $M_t$ a mapping from the displayed identifiers to pixels in that view. A proposal is grounded using the pair $(t,k)$, where $k$ is a mark in $M_t$. A new observation at $t'$ requires a new lookup in $M_{t'}$. Even if the VLM returns the same identifier, the two references need not indicate the same material point.
 
-In Fig.~\ref{fig:marks}, mark 2 is centered near $(327,645)$ in the initial $1024\times948$ crop and $(260,631)$ in the refreshed $1024\times971$ crop. These coordinates describe the overlays in independently cropped images. Their difference cannot measure cloth displacement. The public replay rejects identifiers absent from the refreshed candidate set.
+In Fig.~\ref{fig:marks}, mark 2 is centered near $(327,645)$ in the initial $1024\times948$ crop and $(260,631)$ in the refreshed $1024\times971$ crop. These coordinates describe the overlays in independently cropped images. Their difference cannot measure cloth displacement. An identifier is valid only within the candidate set for its source image.
 
 \subsection{Verifying contact and generating motion}
 The controller sequences approach, closure, verification, lift, separation, return and release. It combines visual evidence from wrist and overhead views with gripper state. A failed acquisition can trigger a retry. An accepted first grasp lets the controller retain that hand and request a refreshed target for the other hand.
@@ -201,10 +201,10 @@ Evidence age #5 s
 
 \section{Discussion}
 \subsection{When to ask for a new view}
-The observed failure suggests rechecking both hands at a common time before separation and again during the lift. A controlled experiment could compare that rule with retention of the earlier approval. It should measure verified contact duration, coverage after placement and the extra time spent waiting for observations. The offline replay allows a human to pause a proposed action. A one-second age limit would request fresh evidence at all six illustrated decisions. Neither counterfactual was executed on the robot.
+The observed failure suggests rechecking both hands at a common time before separation and again during the lift. A controlled experiment could compare that rule with retention of the earlier approval. It should measure verified contact duration, coverage after placement and the extra time spent waiting for observations.
 
-\subsection{A human review decision}
-The public replay separates historical events from an operator's proposed next action. At row 20 the reviewer sees both wrist images and the age of the evidence. A pause for review prevents the illustrative replay from proposing a return. The two-point replay also accepts an edited free-hand mark, checks whether it belongs to the new image and preserves the original answer. Neither interface has a connection to robot hardware.
+\subsection{How old is the evidence at lift completion?}
+In R52 the right grasp was approved at 16.553~s and the left at 36.476~s. During the intervening 19.923~s, the supporting hand had to retain the fabric while the free hand approached. The scores associated with lift completion came from a later image, but even that image preceded the control observation by 1.650~s (Fig.~\ref{fig:wrist}). The timestamps identify when the jaws were observed. They leave contact between observations uncertain.
 
 An editable 3D record could link each candidate to its source view. After a fold moves, an operator could correct the correspondence or request a new view. A comparison with independent per-view selection should measure identity switches, wrong grasps prevented and review time.
 
@@ -222,7 +222,7 @@ For a prospective garment test, an observer could judge whether the same materia
 The recorded sequence shows that Qwen can choose and revise a target while geometry and scripted primitives produce bimanual motion. The most consequential discrepancy appeared between an approved grasp and continued physical retention. Evaluation should therefore preserve the source time of each judgment and check the object throughout the motion. The evidence covers garment unfolding within a laundry workflow. A complete fold remains an open task.
 
 \section*{Reproducibility}
-The \project{public project repository} contains anonymized event indices, wrist labels, marked images, silent excerpts and an offline viewer. Running \emph{python3 audit.py} recomputes the event counts, approval gaps, wrist scores and timing summaries. The release excludes hardware control, original sessions and model weights.
+The \project{public project repository} contains anonymized event indices, wrist labels, marked images and video excerpts. Running \emph{python3 audit.py} recomputes the event counts, approval gaps, wrist confusion counts and timing summaries. The release excludes hardware control, original sessions and model weights.
 
 \begin{thebibliography}{00}
 \bibitem{flingbot} H. Ha and S. Song, ``\href{https://proceedings.mlr.press/v164/ha22a.html}{FlingBot: The unreasonable effectiveness of dynamic manipulation for cloth unfolding},'' in \emph{Proc. Conf. Robot Learning}, vol. 164, 2022, pp. 24--33.

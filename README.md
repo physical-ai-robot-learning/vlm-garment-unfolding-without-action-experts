@@ -1,6 +1,6 @@
 # VLM-Guided Bimanual Garment Unfolding Without a Learned Action Expert
 
-[Technical report (PDF)](docs/technical-report.pdf) · [LaTeX](docs/technical-report.tex) · [Methods and evidence](docs/technical-report.md) · [Replay the decisions](#replay-the-decisions)
+[Technical report (PDF)](docs/technical-report.pdf) · [LaTeX](docs/technical-report.tex) · [Methods and evidence](docs/technical-report.md)
 
 **Where should the second gripper go after the first one moves the shirt?** I used Qwen to choose the grasp order and update the second target from a fresh image. A geometric planner used measured depth to turn each choice into motion on two reBot arms.
 
@@ -31,7 +31,7 @@ This design shifts effort toward camera calibration and geometric checks. Its re
 
 **Mark 2** appears in both answers. In the first crop it marks a point near (327, 645). In the second it marks a point near (260, 631). Each crop has its own coordinate system and candidate list. The robot must look up the mark in the view that produced it. Subtracting those coordinates would give a misleading estimate of cloth motion.
 
-[Saved model answers](data/proposal.json) · [Image-space replay](grounding.py) · [Six observations from R52](data/example.csv)
+[Saved model answers](data/proposal.json) · [Six observations from R52](data/example.csv)
 
 ### From a visual decision to arm motion
 
@@ -84,35 +84,9 @@ Of the 38 observations classified as held, 13 had an uncertain visual reference.
 
 [Wrist observations](data/observations.csv) · [Scoring setup](data/scoring.csv) · [Selection and limitations](docs/technical-report.md#4-wrist-evidence-and-shape-estimation)
 
-## Replay the decisions
-
-[![Offline viewer for the overhead image, both wrist crops, grasp scores and age of the evidence](media/replay.png)](viewer.html)
-
-Open `viewer.html` locally and use the arrow keys to inspect six moments in R52. **Pause at lift completion.** The wrist scores shown there come from a capture 1.650 seconds earlier than the displayed control observation. Select **Pause this example for a human check** to interrupt the proposed next step in the replay. The recorded action stays visible.
-
-The replay also lets you change the second target or require fresher evidence. Run these examples with Python 3.10+ and the standard library.
-
-```sh
-git clone https://github.com/physical-ai-robot-learning/vlm-garment-unfolding-without-action-experts.git
-cd vlm-garment-unfolding-without-action-experts
-python3 grounding.py
-python3 grounding.py --review-mark 3
-python3 audit.py
-python3 replay.py
-python3 replay.py --max-age 1
-python3 replay.py --review-at 20
-python3 -m unittest discover -s tests
-```
-
-| Offline check | Expected behavior |
-|---|---|
-| [Grounding](grounding.py) with `--review-mark 3` | Replace the second selection in the refreshed view and flag the edit for review. |
-| [Replay](replay.py) with `--max-age 1` | Request a fresh observation at all six moments. The evidence is 1.014–1.808 seconds old. |
-| Replay with `--review-at 20` | Pause the proposed return at the lift-complete row. |
-| [Audit](audit.py) | Rebuild the run counts, approval gaps and wrist confusion counts from the [public records](data/README.md). |
-
-These checks use saved model responses, logged labels and annotated context. The public release excludes live inference, model weights, raw sessions and robot drivers. The review controls affect only the offline replay.
-
-## Build the technical report
+<details>
+<summary>Build the technical report</summary>
 
 The report uses the IEEEtran conference template. Run `cd docs && tectonic technical-report.tex` with [Tectonic](https://tectonic-typesetting.github.io/), or run XeLaTeX twice from `docs/` with a full TeX Live installation. The figures use the published images in `media/`.
+
+</details>

@@ -1,12 +1,43 @@
 """Rebuild run-level counts from the public list of cycle indices. Python 3.10+."""
+import csv
 import json
 from collections import Counter
+from pathlib import Path
 from statistics import median, quantiles
-
-from replay import read
 
 EVENTS = ("round", "approach", "close", "ok_left", "ok_right", "miss", "lift", "lay", "back", "release")
 COUNTS = ("right_first", "left_first", "invalid", "other", "point_id", "no_marks")
+
+
+DATA = Path(__file__).parent / "data"
+
+
+def read(name):
+    with (DATA / f"{name}.csv").open(encoding="utf-8", newline="") as src:
+        return list(csv.DictReader(src))
+
+
+def counts(table, except_key):
+    rows = read(table)
+    columns = rows[0].keys() - {except_key}
+    return {k: sum(int(r[k]) for r in rows) for k in sorted(columns)}
+
+
+def metrics():
+    runs = counts("runs", "date")
+    w = counts("wrist", "hand")
+    n = w["tp"] + w["tn"] + w["fp"] + w["fn"]
+    if w["total"] != n + w["uncertain"]:
+        raise ValueError("Wrist labels do not partition the samples")
+    if not (runs["chain_runs"] <= runs["release_runs"] <= runs["accepted"]):
+        raise ValueError("Inconsistent run counts")
+    return {
+        "archive": runs,
+        "wrist": dict(w, scored=n, coverage=n / w["total"],
+                      accuracy=(w["tp"] + w["tn"]) / n,
+                      recall=w["tp"] / (w["tp"] + w["fn"]),
+                      specificity=w["tn"] / (w["tn"] + w["fp"])),
+    }
 
 
 def parse_events(row):

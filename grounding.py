@@ -1,5 +1,4 @@
 """Offline, image-space interpretation of two saved Qwen responses. Python 3.10+."""
-import argparse
 import json
 from pathlib import Path
 
@@ -17,7 +16,7 @@ def locate(scene, frame, label):
     return {"view": frame, "mark": label, "pixel": [x, y]}
 
 
-def interpret(scene, review_mark=None):
+def interpret(scene):
     """Interpret this example's two-point branch. Never carry an old target forward."""
     plan = scene["survey"]["answer"]
     if plan["action"] != "fling" or plan["first"] not in ("left", "right"):
@@ -29,23 +28,14 @@ def interpret(scene, review_mark=None):
     refresh = scene["refresh"]
     if refresh["hand"] != free:
         raise ValueError("Refreshed view targets the occupied hand")
-    chosen = refresh["answer"]["mark"] if review_mark is None else review_mark
+    chosen = refresh["answer"]["mark"]
     return {
         "initial_pair": points,
         "first_hand": plan["first"],
-        "on_first_contact": f"retain {plan['first']} and re-observe",
         "second_hand": free,
         "updated_target": locate(scene, "refresh", chosen),
-        "source": "saved VLM answer" if review_mark is None else "offline human edit",
-        "next": "review edited target" if review_mark is not None else "verify both contacts",
     }
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--review-mark", type=int, help="replace the second choice in the replay only")
-    args = parser.parse_args()
-    try:
-        print(json.dumps(interpret(json.loads(DATA.read_text()), args.review_mark), indent=2))
-    except ValueError as err:
-        parser.error(str(err))
+    print(json.dumps(interpret(json.loads(DATA.read_text(encoding="utf-8"))), indent=2))

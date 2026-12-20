@@ -14,20 +14,23 @@ class GroundingTests(unittest.TestCase):
         self.assertEqual(report["initial_pair"][0]["pixel"], [327, 645])
         self.assertEqual(report["updated_target"]["pixel"], [260, 631])
 
-    def test_review_is_local_and_does_not_rewrite_evidence(self):
-        edited = interpret(self.scene, 3)
-        self.assertEqual(edited["source"], "offline human edit")
-        self.assertEqual(edited["updated_target"]["mark"], 3)
-        self.assertEqual(interpret(self.scene)["updated_target"]["mark"], 2)
+    def test_marks_absent_from_refreshed_view(self):
         for old_mark in (4, 5):
-            with self.assertRaises(ValueError):
-                interpret(self.scene, old_mark)
+            with self.subTest(mark=old_mark), self.assertRaises(ValueError):
+                self.scene["refresh"]["answer"]["mark"] = old_mark
+                interpret(self.scene)
 
-    def test_mismatched_hand_and_duplicate_pair(self):
+    def test_out_of_bounds_pixel(self):
+        self.scene["refresh"]["marks"]["2"][0] = self.scene["refresh"]["size"][0]
+        with self.assertRaises(ValueError):
+            interpret(self.scene)
+
+    def test_mismatched_hand(self):
         self.scene["refresh"]["hand"] = "right"
         with self.assertRaises(ValueError):
             interpret(self.scene)
-        self.scene["refresh"]["hand"] = "left"
+
+    def test_duplicate_pair(self):
         self.scene["survey"]["answer"]["b"] = 2
         with self.assertRaises(ValueError):
             interpret(self.scene)
